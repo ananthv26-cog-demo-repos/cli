@@ -1,0 +1,75 @@
+name: Sign release checksums
+
+# Signs checksums.txt on a release and uploads checksums.txt.sig, which
+# install.sh verifies against the public key embedded in it.
+#
+# CHECKSUMS_SIGNING_KEY is a PEM ECDSA P-256 private key stored as an
+# environment secret of the `release-signing` environment (restrict it to
+# protected tags / required reviewers). It must never be committed.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to sign (e.g. v1.2.3)
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sign-checksums-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: release-signing
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate tag
+        run: |
+          case "$TAG" in
+            v[0-9]*) ;;
+            *) echo "Invalid tag: $TAG" >&2; exit 1 ;;
+          esac
+          case "$TAG" in
+            *[!A-Za-z0-9._-]*) echo "Invalid tag: $TAG" >&2; exit 1 ;;
+          esac
+
+      - name: Download checksums.txt
+        run: gh release download "$TAG" --pattern checksums.txt --dir "$RUNNER_TEMP/release"
+
+      - name: Sign checksums.txt
+        env:
+          CHECKSUMS_SIGNING_KEY: ${{ secrets.CHECKSUMS_SIGNING_KEY }}
+        run: |
+          umask 077
+          if [ -z "$CHECKSUMS_SIGNING_KEY" ]; then
+            echo "CHECKSUMS_SIGNING_KEY is not set." >&2
+            exit 1
+          fi
+          key="$RUNNER_TEMP/signing.pem"
+          trap 'rm -f "$key" "$RUNNER_TEMP/sig.der"' EXIT
+          printf '%s\n' "$CHECKSUMS_SIGNING_KEY" > "$key"
+          openssl dgst -sha256 -sign "$key" -out "$RUNNER_TEMP/sig.der" "$RUNNER_TEMP/release/checksums.txt"
+          openssl base64 -A -in "$RUNNER_TEMP/sig.der" -out "$RUNNER_TEMP/release/checksums.txt.sig"
+
+      - name: Verify with the key embedded in install.sh
+        run: |
+          sed -n "/^CHECKSUMS_PUBKEY='/,/^-----END PUBLIC KEY-----'/p" install.sh \
+            | sed -e "s/^CHECKSUMS_PUBKEY='//" -e "s/'\$//" > "$RUNNER_TEMP/checksums.pub"
+          openssl base64 -d -A -in "$RUNNER_TEMP/release/checksums.txt.sig" -out "$RUNNER_TEMP/sig.der"
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/checksums.pub" \
+            -signature "$RUNNER_TEMP/sig.der" "$RUNNER_TEMP/release/checksums.txt"
+
+      - name: Upload checksums.txt.sig
+        run: gh release upload "$TAG" "$RUNNER_TEMP/release/checksums.txt.sig" --clobber

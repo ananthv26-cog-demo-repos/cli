@@ -4,12 +4,19 @@
 # Installs `higgsfield` (primary) + `higgs` symlink (always).
 # Tries to install `hf` shortcut unless taken (e.g. by huggingface CLI).
 #
-# Usage:
-#   curl -fsSL https://raw.githubusercontent.com/higgsfield-ai/cli/main/install.sh | sh
-#   curl -fsSL ... | sh -s -- --prefix=$HOME/.local
-#   curl -fsSL ... | sh -s -- --tag v0.1.1
-#   curl -fsSL ... | sh -s -- --no-hf            # skip hf shortcut
-#   curl -fsSL ... | sh -s -- --hf               # force hf shortcut
+# Usage: download this script from a pinned commit (never the moving `main`
+# branch), verify its SHA-256 against the value published in README.md
+# ("Install"), then run it. Never pipe it straight into a shell.
+#
+#   HF_INSTALLER="$(mktemp)"
+#   curl -fsSL -o "$HF_INSTALLER" https://raw.githubusercontent.com/higgsfield-ai/cli/<commit-sha>/install.sh
+#   echo "<sha256>  $HF_INSTALLER" | shasum -a 256 -c - && sh "$HF_INSTALLER"
+#
+# Options (append after "$HF_INSTALLER"):
+#   --prefix=$HOME/.local
+#   --tag v0.1.1
+#   --no-hf            # skip hf shortcut
+#   --hf               # force hf shortcut
 
 set -e
 

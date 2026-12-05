@@ -30,9 +30,16 @@ Generate images, videos, 3D assets, audio, and finished-video analysis from the 
 
 ### macOS / Linux — curl
 
+The installer is pinned to a commit and checked against its SHA-256 before it runs. If `shasum` reports a mismatch, nothing is executed — do not run the file.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/higgsfield-ai/cli/main/install.sh | sh
+HF_INSTALLER="$(mktemp)"
+curl -fsSL -o "$HF_INSTALLER" https://raw.githubusercontent.com/higgsfield-ai/cli/fd21e7cb550b5835cc00c6b4abfea0c02fe77ff2/install.sh
+echo "19e1be64213b9982e2fd97bfbd4d9c22a7c3fe2fd56f2c5b5bea5933a9009c81  $HF_INSTALLER" | shasum -a 256 -c - && sh "$HF_INSTALLER"
+rm -f "$HF_INSTALLER"
 ```
+
+Do not pipe `install.sh` from the `main` branch into `sh`: that runs whatever the branch holds at that moment, unchecked. To move to a newer installer, review `install.sh` at the new commit, then update the commit SHA and SHA-256 here (and in the skills repo `setup`).
 
 ### macOS / Linux — Homebrew
 
@@ -624,8 +631,11 @@ higgsfield generate list --json | jq -r '.[] | select(.status=="completed") | .r
 ## Updating
 
 ```bash
-# curl
-curl -fsSL https://raw.githubusercontent.com/higgsfield-ai/cli/main/install.sh | sh
+# curl (pinned + checksum-verified installer; see Install)
+HF_INSTALLER="$(mktemp)"
+curl -fsSL -o "$HF_INSTALLER" https://raw.githubusercontent.com/higgsfield-ai/cli/fd21e7cb550b5835cc00c6b4abfea0c02fe77ff2/install.sh
+echo "19e1be64213b9982e2fd97bfbd4d9c22a7c3fe2fd56f2c5b5bea5933a9009c81  $HF_INSTALLER" | shasum -a 256 -c - && sh "$HF_INSTALLER"
+rm -f "$HF_INSTALLER"
 
 # brew
 brew update && brew upgrade higgsfield
@@ -637,7 +647,10 @@ npm install -g @higgsfield/cli@latest
 Pin to a specific release:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/higgsfield-ai/cli/main/install.sh | sh -s -- --tag v1.1.2
+HF_INSTALLER="$(mktemp)"
+curl -fsSL -o "$HF_INSTALLER" https://raw.githubusercontent.com/higgsfield-ai/cli/fd21e7cb550b5835cc00c6b4abfea0c02fe77ff2/install.sh
+echo "19e1be64213b9982e2fd97bfbd4d9c22a7c3fe2fd56f2c5b5bea5933a9009c81  $HF_INSTALLER" | shasum -a 256 -c - && sh "$HF_INSTALLER" --tag v1.1.2
+rm -f "$HF_INSTALLER"
 # or
 npm install -g @higgsfield/cli@1.1.2
 ```
